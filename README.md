@@ -67,18 +67,31 @@ source .venv/bin/activate
 # Install dependencies
 uv pip install -r requirements.txt
 
-# Create PostgreSQL database
-createdb -U ipsa ipsa_eval  # or use psql
-
-# Copy and configure environment
+# Configure environment
 cp ../.env.example .env
-# Edit .env with your local settings:
-#   DATABASE_URL=postgresql+psycopg2://ipsa:ipsa@localhost:5432/ipsa_eval
-#   MINIO_ENDPOINT=localhost:9000
-#   Generate real keys:
-#     JWT_SECRET_KEY:  python -c "import secrets; print(secrets.token_urlsafe(32))"
-#     ENCRYPTION_KEY:  python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
 
+Edit `backend/.env` with your local settings:
+
+```bash
+# Database (matches docker-compose db service)
+DATABASE_URL=postgresql+psycopg2://ipsa:ipsa@localhost:5432/ipsa_eval
+
+# MinIO (matches docker-compose minio service)
+MINIO_ENDPOINT=localhost:9000
+MINIO_ACCESS_KEY=minioadmin
+MINIO_SECRET_KEY=minioadmin
+MINIO_BUCKET=ipsa-eval
+MINIO_SECURE=false
+
+# Generate real security keys:
+#   JWT_SECRET_KEY:  python -c "import secrets; print(secrets.token_urlsafe(32))"
+#   ENCRYPTION_KEY:  python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
+
+Then run migrations and start the server:
+
+```bash
 # Run database migrations
 alembic upgrade head
 
