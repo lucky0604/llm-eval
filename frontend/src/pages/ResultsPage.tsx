@@ -21,9 +21,16 @@ export default function ResultsPage() {
 
   if (!run) return <div>Loading...</div>
 
+  const isBasic = (run.mode || 'scored') === 'basic'
+
   return (
     <div>
-      <h2 className="text-2xl font-bold mb-4">Evaluation Result</h2>
+      <div className="flex items-center gap-3 mb-4">
+        <h2 className="text-2xl font-bold">Evaluation Result</h2>
+        <span className={`px-2 py-0.5 rounded text-xs ${isBasic ? 'bg-blue-50 text-blue-700' : 'bg-purple-50 text-purple-700'}`}>
+          {isBasic ? 'Basic Run' : 'Scored Evaluation'}
+        </span>
+      </div>
 
       <div className="grid grid-cols-4 gap-4 mb-6">
         <div className="p-4 border rounded"><p className="text-sm text-muted-foreground">Status</p><p className="font-bold">{run.status}</p></div>
@@ -32,7 +39,7 @@ export default function ResultsPage() {
         <div className="p-4 border rounded"><p className="text-sm text-muted-foreground">Failed</p><p className="font-bold text-destructive">{run.failed_samples ?? '-'}</p></div>
       </div>
 
-      {metrics && Object.keys(metrics).length > 0 && (
+      {!isBasic && metrics && Object.keys(metrics).length > 0 && (
         <div className="mb-6">
           <h3 className="text-lg font-semibold mb-2">Metrics</h3>
           <table className="w-full border-collapse">
@@ -56,6 +63,12 @@ export default function ResultsPage() {
         </div>
       )}
 
+      {isBasic && (
+        <div className="mb-6 p-4 border rounded bg-blue-50/50">
+          <p className="text-sm text-blue-700">This is a basic run. No metrics or judge scoring are available. To get metrics, create an eval config with a judge model and launch a scored evaluation.</p>
+        </div>
+      )}
+
       {run.error_message && (
         <div className="mb-6 p-4 border border-destructive rounded bg-destructive/10">
           <p className="font-semibold text-destructive">Error</p>
@@ -73,7 +86,9 @@ export default function ResultsPage() {
                 <p><strong>Input:</strong> {s.input}</p>
                 <p><strong>Output:</strong> {s.actual_output}</p>
                 {s.expected_output && <p><strong>Expected:</strong> {s.expected_output}</p>}
-                <p><strong>Scores:</strong> {JSON.stringify(s.metric_scores)}</p>
+                {!isBasic && s.metric_scores && Object.keys(s.metric_scores).length > 0 && (
+                  <p><strong>Scores:</strong> {JSON.stringify(s.metric_scores)}</p>
+                )}
                 {s.judge_reasons && <p><strong>Reasons:</strong> {JSON.stringify(s.judge_reasons)}</p>}
                 {s.error && <p className="text-destructive"><strong>Error:</strong> {s.error}</p>}
               </div>
