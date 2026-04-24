@@ -12,8 +12,120 @@ from openai import OpenAI
 from app.eval.metrics import build_metrics, metric_class_name
 
 
+OPENAI_REQUEST_HEADERS = {
+    "User-Agent": "IPSA-Eval/1.0",
+}
+
+
+def create_openai_client(base_url: str, api_key: str | None) -> OpenAI:
+    return OpenAI(
+        base_url=base_url,
+        api_key=api_key or "dummy",
+        default_headers=OPENAI_REQUEST_HEADERS,
+    )
+
+
 class EvaluationCancelledError(Exception):
     pass
+
+
+def run_basic_evaluation(
+    run_id: str,
+    target_config: dict,
+    dataset_rows: list[dict],
+    cancel_event: threading.Event | None = None,
+    concurrency: int = 5,
+):
+    from app.db import create_session
+    from app.models.evaluation import EvaluationRun, SampleResult
+
+    test_cases = []
+    for row in dataset_rows:
+        test_cases.append({
+            "input": row["input"],
+            "actual_output": "",
+            "expected_output": row.get("expected_output"),
+            "retrieval_context": row.get("retrieval_context", []),
+            "error": None,
+        })
+
+    target_client = create_openai_client(
+        base_url=target_config["base_url"],
+        api_key=target_config.get("api_key"),
+    )
+
+    def call_target(index: int) -> None:
+        max_retries = 2
+        for attempt in range(max_retries + 1):
+            try:
+                response = target_client.chat.completions.create(
+                    model=target_config["model_name"],
+                    messages=[{"role": "user", "content": test_cases[index]["input"]}],
+                )
+                test_cases[index]["actual_output"] = response.choices[0].message.content or ""
+                return
+            except Exception as e:
+                if attempt == max_retries:
+                    test_cases[index]["actual_output"] = ""
+                    test_cases[index]["error"] = str(e)
+                    return
+                time.sleep(2 ** attempt)
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=concurrency) as executor:
+        futures = {executor.submit(call_target, i): i for i in range(len(test_cases))}
+        for future in concurrent.futures.as_completed(futures):
+            if cancel_event and cancel_event.is_set():
+                executor.shutdown(wait=False, cancel_futures=True)
+                raise EvaluationCancelledError("Evaluation cancelled by user")
+            try:
+                future.result()
+            except EvaluationCancelledError:
+                raise
+            except Exception:
+                pass
+
+    db = create_session()
+    try:
+        sample_dicts = []
+        for i, tc in enumerate(test_cases):
+            sample_dicts.append({
+                "run_id": uuid.UUID(run_id),
+                "sample_index": i,
+                "input": tc["input"],
+                "actual_output": tc["actual_output"],
+                "expected_output": tc["expected_output"],
+                "retrieval_context": tc["retrieval_context"] if tc["retrieval_context"] else None,
+                "metric_scores": {},
+                "judge_reasons": None,
+                "langfuse_trace_id": None,
+                "error": tc.get("error"),
+            })
+
+        BATCH_SIZE = 50
+        for offset in range(0, len(sample_dicts), BATCH_SIZE):
+            batch = sample_dicts[offset:offset + BATCH_SIZE]
+            db.bulk_insert_mappings(SampleResult, batch)
+            db.commit()
+
+        run = db.query(EvaluationRun).filter(EvaluationRun.id == uuid.UUID(run_id)).first()
+        if run:
+            succeeded = sum(1 for tc in test_cases if tc.get("error") is None)
+            failed = len(test_cases) - succeeded
+            run.status = "succeeded"
+            run.summary_results = {}
+            run.succeeded_samples = succeeded
+            run.failed_samples = failed
+            run.completed_at = datetime.now(timezone.utc)
+            db.commit()
+    except Exception as e:
+        run = db.query(EvaluationRun).filter(EvaluationRun.id == uuid.UUID(run_id)).first()
+        if run:
+            run.status = "failed"
+            run.error_message = str(e)[:2000]
+            run.completed_at = datetime.now(timezone.utc)
+            db.commit()
+    finally:
+        db.close()
 
 
 def run_evaluation(
@@ -52,9 +164,9 @@ def run_evaluation(
         test_cases.append(tc)
 
     # Step 2: Call target model with ThreadPoolExecutor (parallel, with retry)
-    target_client = OpenAI(
+    target_client = create_openai_client(
         base_url=target_config["base_url"],
-        api_key=target_config.get("api_key") or "dummy",
+        api_key=target_config.get("api_key"),
     )
 
     def call_target(tc: LLMTestCase) -> None:

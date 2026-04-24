@@ -7,9 +7,11 @@ from sqlalchemy.orm import Session
 from pydantic import BaseModel
 from app.db import get_db
 from app.models.dataset import Dataset, DatasetVersion
+from app.models.project import Project
 from app.models.evaluation import EvaluationRun
-from app.models.user import User
+from app.models.user import User, ProjectMember
 from app.utils.auth import get_current_user
+from app.utils.project_access import require_project_access, require_project_admin
 from app.services.storage_service import get_minio_client, upload_file, download_file
 
 router = APIRouter()
@@ -105,8 +107,12 @@ def _parse_csv(content: bytes, schema_type: str) -> tuple[list[dict], dict, list
 
 @router.post("", response_model=DatasetOut, status_code=201)
 def create_dataset(req: DatasetCreate, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    project = db.query(Project).filter(Project.id == uuid.UUID(req.project_id)).first()
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+
     dataset = Dataset(
-        tenant_id=user.tenant_id or uuid.UUID("00000000-0000-0000-0000-000000000000"),
+        tenant_id=project.tenant_id,
         project_id=uuid.UUID(req.project_id), name=req.name, schema_type=req.schema_type,
     )
     db.add(dataset)
@@ -122,7 +128,11 @@ def create_dataset(req: DatasetCreate, user: User = Depends(get_current_user), d
 def list_datasets(project_id: str = Query(None), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     query = db.query(Dataset)
     if project_id:
-        query = query.filter(Dataset.project_id == uuid.UUID(project_id))
+        project = require_project_access(uuid.UUID(project_id), user, db)
+        query = query.filter(Dataset.project_id == project.id)
+    elif user.role != "platform_admin":
+        member_ids = db.query(ProjectMember.project_id).filter(ProjectMember.user_id == user.id).subquery()
+        query = query.filter(Dataset.project_id.in_(member_ids))
     datasets = query.all()
     return [DatasetOut(
         id=str(d.id), tenant_id=str(d.tenant_id), project_id=str(d.project_id),
@@ -136,6 +146,7 @@ def get_dataset(dataset_id: str, user: User = Depends(get_current_user), db: Ses
     dataset = db.query(Dataset).filter(Dataset.id == uuid.UUID(dataset_id)).first()
     if not dataset:
         raise HTTPException(status_code=404, detail="Dataset not found")
+    require_project_access(dataset.project_id, user, db)
     return DatasetOut(
         id=str(dataset.id), tenant_id=str(dataset.tenant_id), project_id=str(dataset.project_id),
         name=dataset.name, schema_type=dataset.schema_type,
