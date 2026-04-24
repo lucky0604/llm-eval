@@ -17,8 +17,7 @@ Multi-tenant LLM application evaluation platform. Run automated evaluations agai
 
 - Python 3.11+
 - Node.js 20+
-- PostgreSQL 16
-- MinIO (or use Docker)
+- [Podman](https://podman.io/) + [podman-compose](https://github.com/containers/podman-compose) (or Docker)
 - [uv](https://docs.astral.sh/uv/) (recommended) or pip
 
 ## Quick Start (Docker Compose)
@@ -47,13 +46,15 @@ Run backend and frontend separately for hot-reload during development.
 
 ### 1. Start Infrastructure
 
-You still need PostgreSQL and MinIO. Start them with Docker:
+Start PostgreSQL and MinIO with Podman (no local installation needed):
 
 ```bash
-docker compose up db minio -d
+podman-compose -f podman-compose.yml up -d
 ```
 
-Or install PostgreSQL and MinIO locally.
+This starts:
+- PostgreSQL 16 on `localhost:5432` (user: `ipsa`, password: `ipsa`, database: `ipsa_eval`)
+- MinIO on `localhost:9000`, Console on `localhost:9001` (minioadmin / minioadmin)
 
 ### 2. Backend Setup
 
