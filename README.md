@@ -17,28 +17,55 @@ Multi-tenant LLM application evaluation platform. Run automated evaluations agai
 
 - Python 3.11+
 - Node.js 20+
-- [Podman](https://podman.io/) + [podman-compose](https://github.com/containers/podman-compose) (or Docker)
+- [PostgreSQL 16+](https://postgresapp.com/) (e.g. Postgres.app)
+- [MinIO](https://min.io/) (`brew install minio/stable/minio`)
 - [uv](https://docs.astral.sh/uv/) (recommended) or pip
 
-## Quick Start (Docker Compose)
-
-The fastest way to get everything running:
+## Quick Start
 
 ```bash
-# Clone and enter the project
-git clone <repo-url> && cd ipsa-eval
+# 1. Start infrastructure (see Local Development for alternatives)
+brew services start minio
+mkdir -p ~/minio/data
+MINIO_ROOT_USER=minioadmin MINIO_ROOT_PASSWORD=minioadmin \
+  minio server ~/minio/data --console-address ":9001" &
 
-# Copy environment file and edit secrets
-cp .env.example .env
-# Edit .env: set JWT_SECRET_KEY and ENCRYPTION_KEY
+# PostgreSQL: create role + database
+/Applications/Postgres.app/Contents/Versions/latest/bin/psql -h localhost -U postgres <<SQL
+CREATE ROLE ipsa LOGIN PASSWORD 'ipsa';
+CREATE DATABASE ipsa_eval OWNER ipsa;
+SQL
 
-# Start all services
-docker compose up --build
+# 2. Backend
+cd backend
+uv venv && source .venv/bin/activate
+uv pip install -r requirements.txt
+cp ../.env.example .env    # edit JWT_SECRET_KEY and ENCRYPTION_KEY
+alembic upgrade head       # create database tables
 
-# Backend API:  http://localhost:8000
-# Frontend UI:  http://localhost:3000
-# MinIO Console: http://localhost:9001 (minioadmin / minioadmin)
+# 2a. Create admin user
+python -c "
+from app.db import SessionLocal
+from app.models.user import User
+from passlib.context import CryptContext
+pwd_ctx = CryptContext(schemes=['bcrypt'], deprecated='auto')
+db = SessionLocal()
+u = User(email='admin@example.com', password_hash=pwd_ctx.hash('admin123'), role='platform_admin', status='active')
+db.add(u); db.commit(); db.close()
+print('Admin: admin@example.com / admin123')
+"
+
+# 2b. Start backend
+uvicorn app.main:app --reload --port 8000 &
+
+# 3. Frontend
+cd ../frontend
+npm install && npm run dev
 ```
+
+- Backend API:  http://localhost:8000
+- Frontend UI:  http://localhost:5173
+- MinIO Console: http://localhost:9001 (minioadmin / minioadmin)
 
 ## Local Development
 
@@ -46,14 +73,39 @@ Run backend and frontend separately for hot-reload during development.
 
 ### 1. Start Infrastructure
 
-Start PostgreSQL and MinIO with Podman (no local installation needed):
+**PostgreSQL** — via Postgres.app:
+
+Start Postgres.app, then create the database:
 
 ```bash
-podman-compose -f podman-compose.yml up -d
+/Applications/Postgres.app/Contents/Versions/latest/bin/psql -h localhost -U postgres <<SQL
+CREATE ROLE ipsa LOGIN PASSWORD 'ipsa';
+CREATE DATABASE ipsa_eval OWNER ipsa;
+SQL
+```
+
+Or via Homebrew:
+
+```bash
+brew install postgresql@16
+brew services start postgresql@16
+psql -h localhost -U postgres <<SQL
+CREATE ROLE ipsa LOGIN PASSWORD 'ipsa';
+CREATE DATABASE ipsa_eval OWNER ipsa;
+SQL
+```
+
+**MinIO** — via Homebrew:
+
+```bash
+brew install minio/stable/minio
+mkdir -p ~/minio/data
+MINIO_ROOT_USER=minioadmin MINIO_ROOT_PASSWORD=minioadmin \
+  minio server ~/minio/data --console-address ":9001" &
 ```
 
 This starts:
-- PostgreSQL 16 on `localhost:5432` (user: `ipsa`, password: `ipsa`, database: `ipsa_eval`)
+- PostgreSQL on `localhost:5432` (user: `ipsa`, password: `ipsa`, database: `ipsa_eval`)
 - MinIO on `localhost:9000`, Console on `localhost:9001` (minioadmin / minioadmin)
 
 ### 2. Backend Setup
@@ -70,51 +122,36 @@ uv pip install -r requirements.txt
 
 # Configure environment
 cp ../.env.example .env
+# Edit .env: set JWT_SECRET_KEY and ENCRYPTION_KEY
 ```
 
-Edit `backend/.env` with your local settings:
+环境变量说明 (`backend/.env`)：
+
+| 变量 | 默认值 | 说明 |
+|------|--------|------|
+| `DATABASE_URL` | `postgresql+psycopg2://ipsa:ipsa@localhost:5432/ipsa_eval` | PostgreSQL 连接串 |
+| `MINIO_ENDPOINT` | `localhost:9000` | MinIO 地址 |
+| `MINIO_ACCESS_KEY` | `minioadmin` | MinIO 访问密钥 |
+| `MINIO_SECRET_KEY` | `minioadmin` | MinIO 秘密密钥 |
+| `MINIO_BUCKET` | `ipsa-eval` | MinIO 桶名 |
+| `MINIO_SECURE` | `false` | 是否 HTTPS |
+| `JWT_SECRET_KEY` | (需生成) | JWT 签名密钥 |
+| `ENCRYPTION_KEY` | (需生成) | Fernet 加密密钥 |
+
+生成安全密钥：
 
 ```bash
-# Database (matches docker-compose db service)
-DATABASE_URL=postgresql+psycopg2://ipsa:ipsa@localhost:5432/ipsa_eval
-
-# MinIO (matches docker-compose minio service)
-MINIO_ENDPOINT=localhost:9000
-MINIO_ACCESS_KEY=minioadmin
-MINIO_SECRET_KEY=minioadmin
-MINIO_BUCKET=ipsa-eval
-MINIO_SECURE=false
-
-# Generate real security keys:
-#   JWT_SECRET_KEY:  python -c "import secrets; print(secrets.token_urlsafe(32))"
-#   ENCRYPTION_KEY:  python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+python -c "import secrets; print(secrets.token_urlsafe(32))"   # JWT_SECRET_KEY
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"  # ENCRYPTION_KEY
 ```
 
-Then run migrations and start the server:
+### 3. Run Database Migrations
 
 ```bash
-# Run database migrations
+cd backend
+source .venv/bin/activate
 alembic upgrade head
-
-# Start the dev server
-uvicorn app.main:app --reload --port 8000
 ```
-
-Backend API available at http://localhost:8000, docs at http://localhost:8000/docs.
-
-### 3. Frontend Setup
-
-```bash
-cd frontend
-
-# Install dependencies
-npm install
-
-# Start dev server (proxies /api to localhost:8000)
-npm run dev
-```
-
-Frontend available at http://localhost:5173.
 
 ### 4. Create Initial Admin User
 
@@ -141,6 +178,30 @@ db.close()
 print('Admin user created: admin@example.com / admin123')
 "
 ```
+
+### 5. Start Backend
+
+```bash
+cd backend
+source .venv/bin/activate
+uvicorn app.main:app --reload --port 8000
+```
+
+Backend API available at http://localhost:8000, docs at http://localhost:8000/docs.
+
+### 6. Frontend Setup
+
+```bash
+cd frontend
+
+# Install dependencies
+npm install
+
+# Start dev server (proxies /api to localhost:8000)
+npm run dev
+```
+
+Frontend available at http://localhost:5173.
 
 ## Project Structure
 
