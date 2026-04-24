@@ -44,16 +44,16 @@ export const tenants = {
 // Projects
 export const projects = {
   list: () => request<{ id: string; tenant_id: string; name: string; key: string; description: string | null }[]>('/projects'),
-  create: (data: { tenant_id: string; name: string; key: string; description?: string }) =>
-    request('/projects', { method: 'POST', body: JSON.stringify(data) }),
-  get: (id: string) => request(`/projects/${id}`),
+  create: (data: { name: string; key: string; description?: string }) =>
+    request<{ id: string; tenant_id: string; name: string; key: string; description: string | null }>('/projects', { method: 'POST', body: JSON.stringify(data) }),
+  get: (id: string) => request<{ id: string; tenant_id: string; name: string; key: string; description: string | null }>(`/projects/${id}`),
   addMember: (projectId: string, userId: string, role: string) =>
     request(`/projects/${projectId}/members`, { method: 'POST', body: JSON.stringify({ user_id: userId, role }) }),
 };
 
 // Models
 export const models = {
-  list: () => request<any[]>('/models'),
+  list: (status?: string) => request<any[]>(`/models${status ? `?status=${status}` : ''}`),
   create: (data: any) => request('/models', { method: 'POST', body: JSON.stringify(data) }),
   update: (id: string, data: any) => request(`/models/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   delete: (id: string) => request(`/models/${id}`, { method: 'DELETE' }),
@@ -61,7 +61,7 @@ export const models = {
 
 // Judge Models
 export const judgeModels = {
-  list: () => request<any[]>('/judge-models'),
+  list: (status?: string) => request<any[]>(`/judge-models${status ? `?status=${status}` : ''}`),
   create: (data: any) => request('/judge-models', { method: 'POST', body: JSON.stringify(data) }),
   update: (id: string, data: any) => request(`/judge-models/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   delete: (id: string) => request(`/judge-models/${id}`, { method: 'DELETE' }),
@@ -96,12 +96,25 @@ export const evaluations = {
   list: (projectId?: string) => request<any[]>(`/evaluations${projectId ? `?project_id=${projectId}` : ''}`),
   create: (configId: string, datasetVersionId: string) =>
     request('/evaluations', { method: 'POST', body: JSON.stringify({ config_id: configId, dataset_version_id: datasetVersionId }) }),
+  createBasic: (projectId: string, targetId: string, datasetVersionId: string) =>
+    request('/evaluations/basic', { method: 'POST', body: JSON.stringify({ project_id: projectId, target_id: targetId, dataset_version_id: datasetVersionId }) }),
   get: (id: string) => request<any>(`/evaluations/${id}`),
   cancel: (id: string) => request(`/evaluations/${id}/cancel`, { method: 'POST' }),
   metrics: (id: string) => request<any>(`/evaluations/${id}/metrics`),
   samples: (id: string, offset = 0, limit = 50) =>
     request<any[]>(`/evaluations/${id}/samples?offset=${offset}&limit=${limit}`),
   langfuseLink: (id: string) => request(`/evaluations/${id}/langfuse-link`),
+};
+
+// Users
+export const users = {
+  list: () => request<{ id: string; email: string; role: string; tenant_id: string | null; status: string }[]>('/users'),
+  create: (data: { email: string; password: string; role: string; tenant_id?: string }) =>
+    request('/users', { method: 'POST', body: JSON.stringify(data) }),
+  updateRole: (id: string, role: string) =>
+    request(`/users/${id}/role`, { method: 'PUT', body: JSON.stringify({ role }) }),
+  updateStatus: (id: string, status: string) =>
+    request(`/users/${id}/status`, { method: 'PUT', body: JSON.stringify({ status }) }),
 };
 
 // Admin

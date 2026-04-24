@@ -1,9 +1,10 @@
 import { ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { LayoutDashboard, Database, Settings, Play, Shield } from 'lucide-react'
+import { LayoutDashboard, FolderKanban, Database, Settings, Play, Shield } from 'lucide-react'
 
 const navItems = [
   { path: '/', label: 'Dashboard', icon: LayoutDashboard },
+  { path: '/projects', label: 'Projects', icon: FolderKanban },
   { path: '/datasets', label: 'Datasets', icon: Database },
   { path: '/configs', label: 'Eval Configs', icon: Settings },
   { path: '/evaluations', label: 'Evaluations', icon: Play },

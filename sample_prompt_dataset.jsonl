@@ -1,0 +1,10 @@
+{"input":"Summarize the purpose of IPSA-Eval in one sentence.","expected_output":"IPSA-Eval is a platform for running and tracking automated evaluations of LLM applications."}
+{"input":"Rewrite this sentence in a friendly tone: Your request has been received.","expected_output":"We got your request and we're on it."}
+{"input":"What is 27 multiplied by 6?","expected_output":"162"}
+{"input":"Extract the company name from this email signature: Regards, Maya Chen, Product Manager, Acme Robotics.","expected_output":"Acme Robotics"}
+{"input":"Classify the sentiment of this review as positive, neutral, or negative: The setup was quick and the dashboard is easy to use.","expected_output":"positive"}
+{"input":"Translate this sentence to Chinese: The model response was accurate and concise.","expected_output":"模型的回答准确且简洁。"}
+{"input":"Turn this note into a short action item: We should verify the dataset upload flow before the demo.","expected_output":"Verify the dataset upload flow before the demo."}
+{"input":"Answer with only the ISO date for the first day of 2027.","expected_output":"2027-01-01"}
+{"input":"Which is the odd one out: Redis, PostgreSQL, Banana, MinIO?","expected_output":"Banana"}
+{"input":"Write a concise title for this bug report: users can create projects, but dataset creation fails with a tenant foreign key error.","expected_output":"Dataset creation fails with tenant foreign key violation"}
