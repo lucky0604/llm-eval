@@ -1,0 +1,347 @@
+{
+  "project": "IPSA-Eval",
+  "branchName": "ralph/admin-evaluation-workflow-closure",
+  "description": "补齐管理员配置闭环与评测主流程，使平台管理员无需改数据库即可通过 UI 配置模型、管理基础用户、创建评测配置并发起一次完整评测。",
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Add user list and create APIs",
+      "description": "As a platform admin, I want backend APIs to list users and create a basic user so that account management no longer depends on manual database changes.",
+      "acceptanceCriteria": [
+        "Add admin-protected endpoint to list users with email, role, status, tenant_id, and created_at",
+        "Add admin-protected endpoint to create a user with email, initial password, and role",
+        "Creating a duplicate email returns a clear validation error",
+        "Typecheck passes",
+        "Tests pass"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-002",
+      "title": "Add user role update API",
+      "description": "As a platform admin, I want a backend API to change a user's role so that I can promote or demote accounts inside the product.",
+      "acceptanceCriteria": [
+        "Add admin-protected endpoint to update a user's role",
+        "Role update supports platform_admin and member values",
+        "Invalid role values return a clear validation error",
+        "Typecheck passes",
+        "Tests pass"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-003",
+      "title": "Add user status update API",
+      "description": "As a platform admin, I want a backend API to change a user's status so that I can disable an account without deleting it.",
+      "acceptanceCriteria": [
+        "Add admin-protected endpoint to update a user's status",
+        "Disabled users can no longer authenticate successfully",
+        "Status update returns the new persisted user state",
+        "Typecheck passes",
+        "Tests pass"
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-004",
+      "title": "Add frontend user management client",
+      "description": "As a developer, I want frontend API helpers for user management so that the admin UI can call the new user endpoints consistently.",
+      "acceptanceCriteria": [
+        "Add frontend client methods for list, create, update role, and update status user APIs",
+        "Client methods surface backend error detail messages to callers",
+        "Typecheck passes"
+      ],
+      "priority": 4,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-005",
+      "title": "Add target model creation UI",
+      "description": "As a platform admin, I want a UI to create target models so that I can configure evaluation endpoints from the admin panel.",
+      "acceptanceCriteria": [
+        "Admin UI shows a create target model form with name, base_url, model_name, api_key, provider_type, and description",
+        "Submitting the form calls the existing target model create API and refreshes the list on success",
+        "API key is entered but never rendered back in plain text after save",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 5,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-006",
+      "title": "Add target model edit UI",
+      "description": "As a platform admin, I want to edit target model fields so that I can correct endpoint configuration without recreating the model.",
+      "acceptanceCriteria": [
+        "Each target model row provides an edit action",
+        "Edit form preloads the existing target model values",
+        "Submitting the form updates mutable target model fields and refreshes the list on success",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 6,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-007",
+      "title": "Add target model disable UI and selector filtering",
+      "description": "As a platform admin, I want to disable a target model so that inactive endpoints cannot be selected for new evaluations.",
+      "acceptanceCriteria": [
+        "Each target model row provides a disable action with confirmation",
+        "Disabling a target model refreshes the admin list with updated status",
+        "Disabled target models no longer appear in eval-config target selection lists",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 7,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-008",
+      "title": "Add judge model creation UI",
+      "description": "As a platform admin, I want a UI to create judge models so that evaluations can score results without manual database setup.",
+      "acceptanceCriteria": [
+        "Admin UI shows a create judge model form with name, base_url, model_name, api_key, provider_type, temperature, max_tokens, timeout, and description",
+        "Submitting the form calls the existing judge model create API and refreshes the list on success",
+        "API key is entered but never rendered back in plain text after save",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 8,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-009",
+      "title": "Add judge model edit UI",
+      "description": "As a platform admin, I want to edit judge model fields so that I can adjust scoring model settings without recreating the model.",
+      "acceptanceCriteria": [
+        "Each judge model row provides an edit action",
+        "Edit form preloads the existing judge model values",
+        "Submitting the form updates mutable judge model fields and refreshes the list on success",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 9,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-010",
+      "title": "Add judge model disable UI and selector filtering",
+      "description": "As a platform admin, I want to disable a judge model so that inactive scoring models cannot be selected for new evaluations.",
+      "acceptanceCriteria": [
+        "Each judge model row provides a disable action with confirmation",
+        "Disabling a judge model refreshes the admin list with updated status",
+        "Disabled judge models no longer appear in eval-config judge selection lists",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 10,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-011",
+      "title": "Add basic user list UI",
+      "description": "As a platform admin, I want to see a user list in the admin panel so that I can understand who has access to the system.",
+      "acceptanceCriteria": [
+        "Admin UI shows a users section with email, role, status, tenant_id, and created_at columns",
+        "Users section loads data from the user list API",
+        "Empty state explains that no users exist yet and points to the create action",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 11,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-012",
+      "title": "Add create user UI",
+      "description": "As a platform admin, I want a create user form in the admin panel so that I can add accounts entirely from the product UI.",
+      "acceptanceCriteria": [
+        "Admin UI provides a create user form with email, initial password, and role",
+        "Submitting the form creates a user and refreshes the user list on success",
+        "Duplicate email and validation errors are shown clearly in the UI",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 12,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-013",
+      "title": "Add user role update UI",
+      "description": "As a platform admin, I want UI controls to update a user's role so that account permissions can be changed without leaving the admin panel.",
+      "acceptanceCriteria": [
+        "Each user row provides a role update control",
+        "Changing the control persists the new role through the role update API",
+        "Validation and save errors are shown clearly in the UI",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 13,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-014",
+      "title": "Add user status update UI",
+      "description": "As a platform admin, I want UI controls to disable or re-enable a user so that account lifecycle can be managed from the admin panel.",
+      "acceptanceCriteria": [
+        "Each user row provides a status update control",
+        "Changing the control persists the new status through the status update API",
+        "Disabled users are visually distinguishable in the user list",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 14,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-015",
+      "title": "Add eval config creation UI",
+      "description": "As a logged-in user, I want to create eval configs from the UI so that I can define target model, judge model, metrics, and runtime settings without using raw APIs.",
+      "acceptanceCriteria": [
+        "Eval Config page provides a create form with project_id, name, target_id, judge_model_id, metrics, metric_thresholds, concurrency, and timeout_per_sample",
+        "Target and judge selectors only show active models",
+        "Submitting the form creates a config and refreshes the config list on success",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 15,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-016",
+      "title": "Add eval config edit entry and preload UI",
+      "description": "As a logged-in user, I want an edit entry point for eval configs that preloads existing values so that configuration changes start from current settings.",
+      "acceptanceCriteria": [
+        "Each eval config row provides an edit action",
+        "Opening edit mode preloads the existing config values into the form",
+        "Loaded target and judge selections still respect active model filtering",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 16,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-017",
+      "title": "Add eval config update submit UI",
+      "description": "As a logged-in user, I want eval config edits to save through the UI so that I can update runtime settings and validation rules without using APIs directly.",
+      "acceptanceCriteria": [
+        "Submitting an edited eval config persists changes through the update API",
+        "Successful submit refreshes the config list with updated values",
+        "Backend validation errors are displayed clearly to the user",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 17,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-018",
+      "title": "Add evaluation launch UI",
+      "description": "As a logged-in user, I want to launch an evaluation by selecting a config and dataset version so that I can start a run entirely from the product UI.",
+      "acceptanceCriteria": [
+        "Evaluations page provides a launch form with config_id and dataset_version_id selectors",
+        "Required-field validation blocks empty submissions before the API call",
+        "Submitting the form creates a new evaluation run and shows the new run in the list or redirects to its detail view",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 18,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-019",
+      "title": "Show backend launch errors in evaluation UI",
+      "description": "As a logged-in user, I want backend launch failures to be shown clearly so that I understand why an evaluation did not start.",
+      "acceptanceCriteria": [
+        "Launch UI displays backend detail for config missing, dataset version missing, target inactive, judge inactive, and schema incompatibility errors",
+        "Error message remains visible after a failed submit until the user retries or dismisses it",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 19,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-020",
+      "title": "Show missing model prerequisite guidance",
+      "description": "As a logged-in user, I want clear guidance when no active target or judge models exist so that I know to configure models before creating configs or launching runs.",
+      "acceptanceCriteria": [
+        "When there are no active target models, relevant UI shows a prompt to configure Target Models first",
+        "When there are no active judge models, relevant UI shows a prompt to configure Judge Models first",
+        "Each prompt includes a clear next-step link or navigation hint",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 20,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-021",
+      "title": "Show missing config and dataset prerequisite guidance",
+      "description": "As a logged-in user, I want clear guidance when no eval configs or dataset versions exist so that I know what to create before launching a run.",
+      "acceptanceCriteria": [
+        "When there are no eval configs, launch-related UI shows an actionable prompt to create a config first",
+        "When there are no dataset versions, launch-related UI shows an actionable prompt to upload a dataset version first",
+        "Prompts replace blank controls or unusable empty selectors",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 21,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-022",
+      "title": "Keep evaluation run list behavior working after launch flow changes",
+      "description": "As a logged-in user, I want the evaluation list to keep polling and navigation behavior after the new launch flow is added so that new runs remain observable.",
+      "acceptanceCriteria": [
+        "Evaluation list still refreshes queued, pending, and running statuses after launch flow changes",
+        "Launching a run from the new UI does not break cancel or detail navigation behavior",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 22,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-023",
+      "title": "Keep evaluation result page visibility working after launch flow changes",
+      "description": "As a logged-in user, I want the result page to keep showing metrics, sample results, and errors after the new launch flow is added so that evaluation analysis remains intact.",
+      "acceptanceCriteria": [
+        "Result page still shows summary metrics for an existing or newly launched run",
+        "Result page still shows sample results and error messages for a run",
+        "Typecheck passes",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 23,
+      "passes": false,
+      "notes": ""
+    }
+  ]
+}

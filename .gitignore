@@ -22,6 +22,8 @@ venv/
 
 # Node
 node_modules/
+*.tsbuildinfo
+frontend/dist/
 
 # Environment
 .env
