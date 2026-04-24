@@ -40,7 +40,7 @@ def health_check():
 
 
 # Register routers
-from app.api import auth, tenants, projects, models, judge_models, datasets, eval_configs, evaluations, admin  # noqa: E402
+from app.api import auth, tenants, projects, models, judge_models, datasets, eval_configs, evaluations, admin, users  # noqa: E402
 
 app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
 app.include_router(tenants.router, prefix="/api/tenants", tags=["tenants"])
@@ -51,3 +51,4 @@ app.include_router(datasets.router, prefix="/api/datasets", tags=["datasets"])
 app.include_router(eval_configs.router, prefix="/api/eval-configs", tags=["eval-configs"])
 app.include_router(evaluations.router, prefix="/api/evaluations", tags=["evaluations"])
 app.include_router(admin.router, prefix="/api/admin", tags=["admin"])
+app.include_router(users.router, prefix="/api/users", tags=["users"])

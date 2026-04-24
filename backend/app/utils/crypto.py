@@ -1,11 +1,18 @@
 """Fernet encryption utilities for API key storage at rest."""
 
+import base64
+import hashlib
 from cryptography.fernet import Fernet
 from app.config import get_settings
 
 
 def get_fernet() -> Fernet:
-    return Fernet(get_settings().ENCRYPTION_KEY.encode())
+    raw_key = get_settings().ENCRYPTION_KEY.encode()
+    try:
+        return Fernet(raw_key)
+    except ValueError:
+        derived_key = base64.urlsafe_b64encode(hashlib.sha256(raw_key).digest())
+        return Fernet(derived_key)
 
 
 def encrypt(plaintext: str) -> str:

@@ -76,8 +76,14 @@ def create_judge(req: JudgeCreate, admin: User = Depends(require_platform_admin)
 
 
 @router.get("", response_model=list[JudgeOut])
-def list_judges(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    judges = db.query(JudgeModel).filter(JudgeModel.status == "active").all()
+def list_judges(status: str = None, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    query = db.query(JudgeModel)
+    if status == "all" and user.role == "platform_admin":
+        judges = query.all()
+    elif status:
+        judges = query.filter(JudgeModel.status == status).all()
+    else:
+        judges = query.filter(JudgeModel.status == "active").all()
     return [_to_out(j) for j in judges]
 
 

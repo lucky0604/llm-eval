@@ -12,6 +12,17 @@ class Base(DeclarativeBase):
     pass
 
 
+# Preload all models so FK resolution works in scripts and migrations
+from app.models.tenant import Tenant  # noqa: F401, E402
+from app.models.user import User, ProjectMember  # noqa: F401, E402
+from app.models.project import Project  # noqa: F401, E402
+from app.models.model_endpoint import ModelEndpoint  # noqa: F401, E402
+from app.models.judge_model import JudgeModel  # noqa: F401, E402
+from app.models.dataset import Dataset, DatasetVersion  # noqa: F401, E402
+from app.models.evaluation import EvaluationConfig, EvaluationRun, SampleResult  # noqa: F401, E402
+from app.models.settings import PlatformSettings  # noqa: F401, E402
+
+
 def get_db():
     db = SessionLocal()
     try:

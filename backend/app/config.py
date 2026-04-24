@@ -12,7 +12,7 @@ class Settings(BaseSettings):
     JWT_EXPIRE_MINUTES: int = 60 * 24  # 24 hours
 
     # Encryption (Fernet key for API key storage)
-    ENCRYPTION_KEY: str = "change-me-in-production-must-be-44-chars-base64!!"
+    ENCRYPTION_KEY: str = "PwRa3sa6IBNnVmR0jIdXpvSnIiYe46tcutr_Wi3U3bQ="
 
     # MinIO
     MINIO_ENDPOINT: str = "localhost:9000"
@@ -26,7 +26,7 @@ class Settings(BaseSettings):
     APP_VERSION: str = "0.1.0.0"
     DEBUG: bool = True
 
-    model_config = {"env_file": ".env", "env_file_encoding": "utf-8"}
+    model_config = {"env_file": (".env", "../.env"), "env_file_encoding": "utf-8"}
 
 
 @lru_cache()

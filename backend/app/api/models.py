@@ -65,8 +65,14 @@ def create_model(req: ModelCreate, admin: User = Depends(require_platform_admin)
 
 
 @router.get("", response_model=list[ModelOut])
-def list_models(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    models = db.query(ModelEndpoint).filter(ModelEndpoint.status == "active").all()
+def list_models(status: str = None, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    query = db.query(ModelEndpoint)
+    if status == "all" and user.role == "platform_admin":
+        models = query.all()
+    elif status:
+        models = query.filter(ModelEndpoint.status == status).all()
+    else:
+        models = query.filter(ModelEndpoint.status == "active").all()
     return [_to_out(m) for m in models]
 
 
