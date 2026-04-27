@@ -40,8 +40,8 @@ describe('ResultsPage', () => {
       </MemoryRouter>,
     )
 
-    await waitFor(() => expect(screen.getByText('Basic Run')).toBeInTheDocument())
-    expect(screen.getByText(/No metrics or judge scoring are available/i)).toBeInTheDocument()
-    expect(screen.queryByText('Metrics')).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.getByText('基础运行')).toBeInTheDocument())
+    expect(screen.getByText(/不提供指标或评判评分/i)).toBeInTheDocument()
+    expect(screen.queryByText('指标')).not.toBeInTheDocument()
   })
 })
