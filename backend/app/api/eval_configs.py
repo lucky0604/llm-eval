@@ -48,7 +48,7 @@ class EvalConfigOut(BaseModel):
 
 def _ensure_project_access(project: Project | None, user: User, db: Session) -> Project:
     if not project:
-        raise HTTPException(status_code=404, detail="Project not found")
+        raise HTTPException(status_code=404, detail="项目不存在")
     if user.role == "platform_admin":
         return project
 
@@ -57,13 +57,13 @@ def _ensure_project_access(project: Project | None, user: User, db: Session) -> 
         ProjectMember.user_id == user.id,
     ).first()
     if not membership:
-        raise HTTPException(status_code=403, detail="No access to this project")
+        raise HTTPException(status_code=403, detail="无权访问此项目")
     return project
 
 
 def _ensure_config_access(config: EvaluationConfig | None, user: User, db: Session) -> EvaluationConfig:
     if not config:
-        raise HTTPException(status_code=404, detail="Config not found")
+        raise HTTPException(status_code=404, detail="配置不存在")
     project = db.query(Project).filter(Project.id == config.project_id).first()
     _ensure_project_access(project, user, db)
     return config

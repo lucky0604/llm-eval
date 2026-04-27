@@ -91,7 +91,7 @@ def list_judges(status: str = None, user: User = Depends(get_current_user), db: 
 def get_judge(judge_id: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     judge = db.query(JudgeModel).filter(JudgeModel.id == uuid.UUID(judge_id)).first()
     if not judge:
-        raise HTTPException(status_code=404, detail="Judge model not found")
+        raise HTTPException(status_code=404, detail="评判模型不存在")
     return _to_out(judge)
 
 
@@ -99,7 +99,7 @@ def get_judge(judge_id: str, user: User = Depends(get_current_user), db: Session
 def update_judge(judge_id: str, req: JudgeUpdate, admin: User = Depends(require_platform_admin), db: Session = Depends(get_db)):
     judge = db.query(JudgeModel).filter(JudgeModel.id == uuid.UUID(judge_id)).first()
     if not judge:
-        raise HTTPException(status_code=404, detail="Judge model not found")
+        raise HTTPException(status_code=404, detail="评判模型不存在")
     for field, value in req.model_dump(exclude_unset=True).items():
         if field == "api_key" and value:
             setattr(judge, field, encrypt(value))
@@ -114,10 +114,10 @@ def update_judge(judge_id: str, req: JudgeUpdate, admin: User = Depends(require_
 def delete_judge(judge_id: str, admin: User = Depends(require_platform_admin), db: Session = Depends(get_db)):
     judge = db.query(JudgeModel).filter(JudgeModel.id == uuid.UUID(judge_id)).first()
     if not judge:
-        raise HTTPException(status_code=404, detail="Judge model not found")
+        raise HTTPException(status_code=404, detail="评判模型不存在")
     refs = db.query(EvaluationRun).filter(EvaluationRun.judge_model_id == judge.id).count()
     if refs > 0:
-        raise HTTPException(status_code=409, detail="Cannot delete: judge model is referenced by evaluation runs")
+        raise HTTPException(status_code=409, detail="无法删除: 评判模型正在被评估任务引用")
     judge.status = "inactive"
     db.commit()
     return {"status": "ok"}
