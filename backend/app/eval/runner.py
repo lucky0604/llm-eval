@@ -9,6 +9,7 @@ import concurrent.futures
 from datetime import datetime, timezone
 from deepeval.test_case import LLMTestCase
 from openai import OpenAI
+from app.eval.enterprise_judge import EnterpriseJudgeLLM
 from app.eval.metrics import build_metrics, metric_class_name
 
 
@@ -199,10 +200,16 @@ def run_evaluation(
             except Exception:
                 pass  # Individual sample errors handled in _error field
 
-    # Step 3: Instantiate DeepEval metrics inside thread
-    os.environ["OPENAI_API_KEY"] = judge_config.get("api_key") or "dummy"
-    os.environ["OPENAI_API_BASE"] = judge_config["base_url"]
-    metrics = build_metrics(metric_names, judge_config["model_name"])
+    judge_model = EnterpriseJudgeLLM(
+        base_url=judge_config["base_url"],
+        model_name=judge_config["model_name"],
+        api_key=judge_config.get("api_key"),
+        timeout=judge_config.get("timeout") or 60,
+        temperature=judge_config.get("temperature"),
+        max_tokens=judge_config.get("max_tokens"),
+    )
+
+    metrics = build_metrics(metric_names, judge_model)
 
     # Step 4: Run metrics per-sample (try/except for partial results)
     sample_results = []
