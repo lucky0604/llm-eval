@@ -14,7 +14,7 @@ export default function LoginPage({ onLogin }: { onLogin: (u: any) => void }) {
       const user = await auth.me()
       onLogin(user)
     } catch (err: any) {
-      setError(err.message || 'Login failed')
+      setError(err.message || '登录失败')
     }
   }
 
@@ -23,11 +23,11 @@ export default function LoginPage({ onLogin }: { onLogin: (u: any) => void }) {
       <form onSubmit={handleSubmit} className="w-80 space-y-4">
         <h1 className="text-2xl font-bold text-center">IPSA-Eval</h1>
         {error && <p className="text-sm text-destructive">{error}</p>}
-        <input type="email" placeholder="Email" value={email} onChange={e => setEmail(e.target.value)}
+        <input type="email" placeholder="邮箱" value={email} onChange={e => setEmail(e.target.value)}
           className="w-full px-3 py-2 border rounded-md" required />
-        <input type="password" placeholder="Password" value={password} onChange={e => setPassword(e.target.value)}
+        <input type="password" placeholder="密码" value={password} onChange={e => setPassword(e.target.value)}
           className="w-full px-3 py-2 border rounded-md" required />
-        <button type="submit" className="w-full py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90">Login</button>
+        <button type="submit" className="w-full py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90">登录</button>
       </form>
     </div>
   )
