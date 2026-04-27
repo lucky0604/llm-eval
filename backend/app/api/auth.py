@@ -31,7 +31,7 @@ class UserResponse(BaseModel):
 def login(req: LoginRequest, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.email == req.email, User.status == "active").first()
     if not user or not pwd_context.verify(req.password, user.password_hash):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="邮箱或密码错误")
     token = create_access_token(user.id, user.role, user.tenant_id)
     return LoginResponse(access_token=token)
 

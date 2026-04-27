@@ -67,10 +67,10 @@ def create_user(req: UserCreate, admin: User = Depends(require_platform_admin), 
     """US-001: Create a new user (admin only)."""
     existing = db.query(User).filter(User.email == req.email).first()
     if existing:
-        raise HTTPException(status_code=409, detail="Email already registered")
+        raise HTTPException(status_code=409, detail="邮箱已被注册")
 
     if req.role not in ("platform_admin", "member"):
-        raise HTTPException(status_code=422, detail="Role must be platform_admin or member")
+        raise HTTPException(status_code=422, detail="角色必须为 platform_admin 或 member")
 
     user = User(
         email=req.email,
@@ -88,15 +88,15 @@ def create_user(req: UserCreate, admin: User = Depends(require_platform_admin), 
 def update_role(user_id: str, req: UserRoleUpdate, admin: User = Depends(require_platform_admin), db: Session = Depends(get_db)):
     """US-002: Update user role (admin only)."""
     if req.role not in ("platform_admin", "member"):
-        raise HTTPException(status_code=422, detail="Role must be platform_admin or member")
+        raise HTTPException(status_code=422, detail="角色必须为 platform_admin 或 member")
 
     user = db.query(User).filter(User.id == uuid.UUID(user_id)).first()
     if not user:
-        raise HTTPException(status_code=404, detail="User not found")
+        raise HTTPException(status_code=404, detail="用户不存在")
 
     # Prevent admin from demoting themselves
     if user.id == admin.id and req.role != "platform_admin":
-        raise HTTPException(status_code=400, detail="Cannot demote yourself")
+        raise HTTPException(status_code=400, detail="不能降级自己的角色")
 
     user.role = req.role
     db.commit()
@@ -108,15 +108,15 @@ def update_role(user_id: str, req: UserRoleUpdate, admin: User = Depends(require
 def update_status(user_id: str, req: UserStatusUpdate, admin: User = Depends(require_platform_admin), db: Session = Depends(get_db)):
     """US-003: Update user status — active/disabled (admin only)."""
     if req.status not in ("active", "disabled"):
-        raise HTTPException(status_code=422, detail="Status must be active or disabled")
+        raise HTTPException(status_code=422, detail="状态必须为 active 或 disabled")
 
     user = db.query(User).filter(User.id == uuid.UUID(user_id)).first()
     if not user:
-        raise HTTPException(status_code=404, detail="User not found")
+        raise HTTPException(status_code=404, detail="用户不存在")
 
     # Prevent admin from disabling themselves
     if user.id == admin.id and req.status == "disabled":
-        raise HTTPException(status_code=400, detail="Cannot disable yourself")
+        raise HTTPException(status_code=400, detail="不能停用自己的账号")
 
     user.status = req.status
     db.commit()
