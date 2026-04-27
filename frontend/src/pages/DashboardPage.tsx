@@ -20,13 +20,13 @@ export default function DashboardPage() {
 
   return (
     <div>
-      <h2 className="text-2xl font-bold mb-6">Dashboard</h2>
+      <h2 className="text-2xl font-bold mb-6">仪表盘</h2>
       <div className="grid grid-cols-4 gap-4">
         {[
-          { label: 'Evaluations', value: stats.evals, link: '/evaluations' },
-          { label: 'Datasets', value: stats.datasets, link: '/datasets' },
-          { label: 'Configs', value: stats.configs, link: '/configs' },
-          { label: 'Running', value: stats.running, link: '/evaluations' },
+          { label: '评估任务', value: stats.evals, link: '/evaluations' },
+          { label: '数据集', value: stats.datasets, link: '/datasets' },
+          { label: '配置', value: stats.configs, link: '/configs' },
+          { label: '运行中', value: stats.running, link: '/evaluations' },
         ].map(card => (
           <Link key={card.label} to={card.link} className="p-6 border rounded-lg hover:bg-accent">
             <p className="text-3xl font-bold">{card.value}</p>
