@@ -56,11 +56,11 @@ def _parse_jsonl(content: bytes, schema_type: str) -> tuple[list[dict], dict, li
             row = json.loads(line)
             missing = [f for f in required_fields if f not in row]
             if missing:
-                errors.append(f"Row {i+1}: missing required fields: {', '.join(missing)}")
+                errors.append(f"第 {i+1} 行: 缺少必填字段: {', '.join(missing)}")
             else:
                 rows.append(row)
         except json.JSONDecodeError as e:
-            errors.append(f"Row {i+1}: invalid JSON: {str(e)}")
+            errors.append(f"第 {i+1} 行: JSON 格式无效: {str(e)}")
 
     # Detect schema fields
     all_fields = set()
@@ -89,11 +89,11 @@ def _parse_csv(content: bytes, schema_type: str) -> tuple[list[dict], dict, list
             try:
                 row["metadata"] = json.loads(row["metadata"])
             except json.JSONDecodeError:
-                errors.append(f"Row {i+1}: invalid metadata JSON")
+                errors.append(f"第 {i+1} 行: metadata JSON 格式无效")
 
         missing = [f for f in required_fields if f not in row or not row[f]]
         if missing:
-            errors.append(f"Row {i+1}: missing required fields: {', '.join(missing)}")
+            errors.append(f"第 {i+1} 行: 缺少必填字段: {', '.join(missing)}")
         else:
             rows.append(row)
 
@@ -109,7 +109,7 @@ def _parse_csv(content: bytes, schema_type: str) -> tuple[list[dict], dict, list
 def create_dataset(req: DatasetCreate, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     project = db.query(Project).filter(Project.id == uuid.UUID(req.project_id)).first()
     if not project:
-        raise HTTPException(status_code=404, detail="Project not found")
+        raise HTTPException(status_code=404, detail="项目不存在")
 
     dataset = Dataset(
         tenant_id=project.tenant_id,
@@ -145,7 +145,7 @@ def list_datasets(project_id: str = Query(None), user: User = Depends(get_curren
 def get_dataset(dataset_id: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     dataset = db.query(Dataset).filter(Dataset.id == uuid.UUID(dataset_id)).first()
     if not dataset:
-        raise HTTPException(status_code=404, detail="Dataset not found")
+        raise HTTPException(status_code=404, detail="数据集不存在")
     require_project_access(dataset.project_id, user, db)
     return DatasetOut(
         id=str(dataset.id), tenant_id=str(dataset.tenant_id), project_id=str(dataset.project_id),
@@ -163,7 +163,7 @@ async def upload_version(
 ):
     dataset = db.query(Dataset).filter(Dataset.id == uuid.UUID(dataset_id)).first()
     if not dataset:
-        raise HTTPException(status_code=404, detail="Dataset not found")
+        raise HTTPException(status_code=404, detail="数据集不存在")
 
     content = await file.read()
     filename = file.filename or "data.jsonl"
@@ -175,7 +175,7 @@ async def upload_version(
         rows, schema_snapshot, errors = _parse_jsonl(content, dataset.schema_type)
 
     if not rows:
-        raise HTTPException(status_code=400, detail=f"No valid rows found. Errors: {errors[:5]}")
+        raise HTTPException(status_code=400, detail=f"无有效数据行，错误: {errors[:5]}")
 
     # Determine version label
     existing = db.query(DatasetVersion).filter(DatasetVersion.dataset_id == dataset.id).count()
@@ -224,7 +224,7 @@ def list_versions(dataset_id: str, user: User = Depends(get_current_user), db: S
 def preview_version(version_id: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     version = db.query(DatasetVersion).filter(DatasetVersion.id == uuid.UUID(version_id)).first()
     if not version:
-        raise HTTPException(status_code=404, detail="Version not found")
+        raise HTTPException(status_code=404, detail="版本不存在")
     content = download_file(version.file_path)
     lines = content.decode("utf-8").strip().split("\n")[:10]
     preview = [json.loads(line) for line in lines]
@@ -235,12 +235,12 @@ def preview_version(version_id: str, user: User = Depends(get_current_user), db:
 def delete_dataset(dataset_id: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     dataset = db.query(Dataset).filter(Dataset.id == uuid.UUID(dataset_id)).first()
     if not dataset:
-        raise HTTPException(status_code=404, detail="Dataset not found")
+        raise HTTPException(status_code=404, detail="数据集不存在")
     refs = db.query(EvaluationRun).filter(EvaluationRun.dataset_version_id.in_(
         db.query(DatasetVersion.id).filter(DatasetVersion.dataset_id == dataset.id).subquery()
     )).count()
     if refs > 0:
-        raise HTTPException(status_code=409, detail="Cannot delete: dataset is referenced by evaluation runs")
+        raise HTTPException(status_code=409, detail="无法删除: 数据集正在被评估任务引用")
     db.query(DatasetVersion).filter(DatasetVersion.dataset_id == dataset.id).delete()
     db.delete(dataset)
     db.commit()

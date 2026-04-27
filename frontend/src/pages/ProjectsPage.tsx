@@ -20,9 +20,9 @@ function FormDialog({ open, onOpenChange, title, error, saving, onSave, children
           {error && <p className="text-sm text-red-500 mb-3">{error}</p>}
           <div className="grid grid-cols-1 gap-3">{children}</div>
           <div className="flex justify-end gap-2 mt-4">
-            <Dialog.Close asChild><button className="px-4 py-2 text-sm border rounded-md">Cancel</button></Dialog.Close>
+            <Dialog.Close asChild><button className="px-4 py-2 text-sm border rounded-md">取消</button></Dialog.Close>
             <button onClick={onSave} disabled={saving} className="px-4 py-2 text-sm bg-primary text-primary-foreground rounded-md disabled:opacity-50">
-              {saving ? 'Creating...' : 'Create'}
+              {saving ? '创建中...' : '创建'}
             </button>
           </div>
         </Dialog.Content>
@@ -56,7 +56,7 @@ export default function ProjectsPage() {
   const handleCreate = async () => {
     setError('')
     if (!form.name.trim() || !form.key.trim()) {
-      setError('Name and Key are required')
+      setError('名称和标识为必填项')
       return
     }
     setSaving(true)
@@ -66,7 +66,7 @@ export default function ProjectsPage() {
       setDialogOpen(false)
       refresh()
     } catch (e: any) {
-      setError(e.message || 'Failed to create project')
+      setError(e.message || '创建项目失败')
     } finally {
       setSaving(false)
     }
@@ -75,36 +75,36 @@ export default function ProjectsPage() {
   return (
     <div>
       <div className="flex items-center justify-between mb-4">
-        <h2 className="text-2xl font-bold">Projects</h2>
+        <h2 className="text-2xl font-bold">项目</h2>
         <button onClick={() => { setForm(emptyForm); setError(''); setDialogOpen(true) }}
           className="flex items-center gap-1 px-3 py-2 text-sm bg-primary text-primary-foreground rounded-md">
-          <Plus className="h-4 w-4" /> New Project
+          <Plus className="h-4 w-4" /> 新建项目
         </button>
       </div>
 
       <p className="text-sm text-muted-foreground mb-6">
-        Projects group your datasets and evaluation configs. Create a project before setting up datasets or running evaluations.
+        项目用于组织数据集和评估配置。请先创建项目，再设置数据集或运行评估。
       </p>
 
       {items.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-16 text-center">
           <FolderKanban className="h-12 w-12 text-muted-foreground mb-4" />
-          <h3 className="text-lg font-medium mb-2">No projects yet</h3>
+          <h3 className="text-lg font-medium mb-2">暂无项目</h3>
           <p className="text-sm text-muted-foreground mb-4">
-            Create a project to start organizing your datasets and evaluation configs.
+            创建一个项目，开始组织您的数据集和评估配置。
           </p>
           <button onClick={() => { setForm(emptyForm); setError(''); setDialogOpen(true) }}
             className="flex items-center gap-1 px-4 py-2 text-sm bg-primary text-primary-foreground rounded-md">
-            <Plus className="h-4 w-4" /> Create Your First Project
+            <Plus className="h-4 w-4" /> 创建第一个项目
           </button>
         </div>
       ) : (
         <table className="w-full border-collapse">
           <thead>
             <tr className="border-b text-left">
-              <th className="p-2">Name</th>
-              <th className="p-2">Key</th>
-              <th className="p-2">Description</th>
+              <th className="p-2">名称</th>
+              <th className="p-2">标识</th>
+              <th className="p-2">描述</th>
             </tr>
           </thead>
           <tbody>
@@ -119,18 +119,18 @@ export default function ProjectsPage() {
         </table>
       )}
 
-      <FormDialog open={dialogOpen} onOpenChange={setDialogOpen} title="New Project" error={error} saving={saving} onSave={handleCreate}>
-        <Field label="Name">
+      <FormDialog open={dialogOpen} onOpenChange={setDialogOpen} title="新建项目" error={error} saving={saving} onSave={handleCreate}>
+        <Field label="名称">
           <input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
-            className="w-full px-3 py-2 border rounded-md" placeholder="My Project" />
+            className="w-full px-3 py-2 border rounded-md" placeholder="我的项目" />
         </Field>
-        <Field label="Key">
+        <Field label="标识">
           <input value={form.key} onChange={e => setForm(f => ({ ...f, key: e.target.value.replace(/[^a-z0-9_-]/gi, '_') }))}
             className="w-full px-3 py-2 border rounded-md font-mono" placeholder="my-project" />
         </Field>
-        <Field label="Description">
+        <Field label="描述">
           <textarea value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
-            className="w-full px-3 py-2 border rounded-md" placeholder="Optional description" rows={3} />
+            className="w-full px-3 py-2 border rounded-md" placeholder="可选描述" rows={3} />
         </Field>
       </FormDialog>
     </div>

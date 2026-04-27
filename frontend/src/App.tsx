@@ -24,7 +24,7 @@ export default function App() {
     }
   }, [])
 
-  if (loading) return <div className="flex h-screen items-center justify-center">Loading...</div>
+  if (loading) return <div className="flex h-screen items-center justify-center">加载中...</div>
 
   if (!user) return <LoginPage onLogin={(u) => setUser(u)} />
 

@@ -13,11 +13,11 @@ describe('Layout', () => {
       </MemoryRouter>,
     )
 
-    expect(screen.getByText('Dashboard')).toBeInTheDocument()
-    expect(screen.getByText('Projects')).toBeInTheDocument()
-    expect(screen.getByText('Datasets')).toBeInTheDocument()
-    expect(screen.getByText('Evaluations')).toBeInTheDocument()
-    expect(screen.queryByText('Admin')).not.toBeInTheDocument()
+    expect(screen.getByText('仪表盘')).toBeInTheDocument()
+    expect(screen.getByText('项目')).toBeInTheDocument()
+    expect(screen.getByText('数据集')).toBeInTheDocument()
+    expect(screen.getByText('评估任务')).toBeInTheDocument()
+    expect(screen.queryByText('管理')).not.toBeInTheDocument()
   })
 
   it('shows admin navigation item for platform admins', () => {
@@ -29,6 +29,6 @@ describe('Layout', () => {
       </MemoryRouter>,
     )
 
-    expect(screen.getByText('Admin')).toBeInTheDocument()
+    expect(screen.getByText('管理')).toBeInTheDocument()
   })
 })

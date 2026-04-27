@@ -24,6 +24,11 @@ venv/
 node_modules/
 *.tsbuildinfo
 frontend/dist/
+frontend/.vite/
+
+# Local tooling artifacts
+backend/.deepeval
+backend/.deepeval_telemtry.txt
 
 # Environment
 .env

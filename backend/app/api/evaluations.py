@@ -27,6 +27,19 @@ queue_lock = threading.Lock()
 cancel_events: dict[str, threading.Event] = {}
 
 
+def _schedule_evaluation_execution(run_id: str, cancel_event: threading.Event):
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        threading.Thread(
+            target=lambda: asyncio.run(_execute_evaluation(run_id, cancel_event)),
+            daemon=True,
+        ).start()
+        return
+
+    loop.create_task(_execute_evaluation(run_id, cancel_event))
+
+
 class EvaluationCreate(BaseModel):
     config_id: str
     dataset_version_id: str
@@ -92,29 +105,29 @@ def create_evaluation(
 ):
     config = db.query(EvaluationConfig).filter(EvaluationConfig.id == uuid.UUID(req.config_id)).first()
     if not config:
-        raise HTTPException(status_code=404, detail="Config not found")
+        raise HTTPException(status_code=404, detail="配置不存在")
     require_project_access(config.project_id, user, db)
 
     dataset_version = db.query(DatasetVersion).filter(
         DatasetVersion.id == uuid.UUID(req.dataset_version_id)
     ).first()
     if not dataset_version:
-        raise HTTPException(status_code=404, detail="Dataset version not found")
+        raise HTTPException(status_code=404, detail="数据集版本不存在")
 
     # Validate metrics against dataset schema
     dataset = db.query(Dataset).filter(Dataset.id == dataset_version.dataset_id).first()
     if dataset:
         errors = validate_metrics_for_schema(config.metrics, dataset.schema_type, dataset_version.schema_snapshot)
         if errors:
-            raise HTTPException(status_code=400, detail=f"Metric-schema incompatibility: {errors}")
+            raise HTTPException(status_code=400, detail=f"指标与 Schema 不兼容: {errors}")
 
     target = db.query(ModelEndpoint).filter(ModelEndpoint.id == config.target_id, ModelEndpoint.status == "active").first()
     if not target:
-        raise HTTPException(status_code=400, detail="Target model is inactive")
+        raise HTTPException(status_code=400, detail="目标模型未激活")
 
     judge = db.query(JudgeModel).filter(JudgeModel.id == config.judge_model_id, JudgeModel.status == "active").first()
     if not judge:
-        raise HTTPException(status_code=400, detail="Judge model is inactive")
+        raise HTTPException(status_code=400, detail="评判模型未激活")
 
     # Check max concurrent
     settings = db.query(PlatformSettings).first()
@@ -161,17 +174,17 @@ def create_basic_evaluation(
         DatasetVersion.id == uuid.UUID(req.dataset_version_id)
     ).first()
     if not dataset_version:
-        raise HTTPException(status_code=404, detail="Dataset version not found")
+        raise HTTPException(status_code=404, detail="数据集版本不存在")
 
     dataset = db.query(Dataset).filter(Dataset.id == dataset_version.dataset_id).first()
     if not dataset or dataset.project_id != project.id:
-        raise HTTPException(status_code=400, detail="Dataset version does not belong to the selected project")
+        raise HTTPException(status_code=400, detail="数据集版本不属于所选项目")
 
     target = db.query(ModelEndpoint).filter(
         ModelEndpoint.id == uuid.UUID(req.target_id), ModelEndpoint.status == "active"
     ).first()
     if not target:
-        raise HTTPException(status_code=400, detail="Target model is inactive")
+        raise HTTPException(status_code=400, detail="目标模型未激活")
 
     settings = db.query(PlatformSettings).first()
     max_concurrent = settings.max_concurrent_evaluations if settings else 1
@@ -309,9 +322,7 @@ def _process_queue():
                         db.commit()
                         cancel_event = threading.Event()
                         cancel_events[next_id] = cancel_event
-                        # Use asyncio to schedule the background task
-                        import asyncio
-                        asyncio.create_task(_execute_evaluation(next_id, cancel_event))
+                        _schedule_evaluation_execution(next_id, cancel_event)
                         break
     finally:
         db.close()
@@ -334,7 +345,7 @@ def list_evaluations(project_id: str = None, user: User = Depends(get_current_us
 def get_evaluation(run_id: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     run = db.query(EvaluationRun).filter(EvaluationRun.id == uuid.UUID(run_id)).first()
     if not run:
-        raise HTTPException(status_code=404, detail="Evaluation run not found")
+        raise HTTPException(status_code=404, detail="评估任务不存在")
     require_project_access(run.project_id, user, db)
     return _run_out(run)
 
@@ -343,10 +354,10 @@ def get_evaluation(run_id: str, user: User = Depends(get_current_user), db: Sess
 def cancel_evaluation(run_id: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     run = db.query(EvaluationRun).filter(EvaluationRun.id == uuid.UUID(run_id)).first()
     if not run:
-        raise HTTPException(status_code=404, detail="Evaluation run not found")
+        raise HTTPException(status_code=404, detail="评估任务不存在")
     require_project_access(run.project_id, user, db)
     if run.status not in ("running", "pending", "queued"):
-        raise HTTPException(status_code=400, detail=f"Cannot cancel run in status: {run.status}")
+        raise HTTPException(status_code=400, detail=f"无法取消状态为 {run.status} 的任务")
     # Set cancel event (cooperative cancel)
     event = cancel_events.get(run_id)
     if event:
@@ -361,7 +372,7 @@ def cancel_evaluation(run_id: str, user: User = Depends(get_current_user), db: S
 def get_metrics(run_id: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     run = db.query(EvaluationRun).filter(EvaluationRun.id == uuid.UUID(run_id)).first()
     if not run:
-        raise HTTPException(status_code=404, detail="Evaluation run not found")
+        raise HTTPException(status_code=404, detail="评估任务不存在")
     require_project_access(run.project_id, user, db)
     return run.summary_results or {}
 
@@ -376,7 +387,7 @@ def get_samples(
 ):
     run = db.query(EvaluationRun).filter(EvaluationRun.id == uuid.UUID(run_id)).first()
     if not run:
-        raise HTTPException(status_code=404, detail="Evaluation run not found")
+        raise HTTPException(status_code=404, detail="评估任务不存在")
     require_project_access(run.project_id, user, db)
     samples = db.query(SampleResult).filter(
         SampleResult.run_id == uuid.UUID(run_id)
@@ -394,10 +405,10 @@ def get_samples(
 def get_langfuse_link(run_id: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     run = db.query(EvaluationRun).filter(EvaluationRun.id == uuid.UUID(run_id)).first()
     if not run:
-        raise HTTPException(status_code=404, detail="Evaluation run not found")
+        raise HTTPException(status_code=404, detail="评估任务不存在")
     require_project_access(run.project_id, user, db)
     settings = db.query(PlatformSettings).first()
     if not settings or not settings.langfuse_host:
-        raise HTTPException(status_code=404, detail="Langfuse not configured")
+        raise HTTPException(status_code=404, detail="Langfuse 未配置")
     link = f"{settings.langfuse_host}/trace?tags=run_id:{run_id}"
     return {"url": link}

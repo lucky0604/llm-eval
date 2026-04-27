@@ -3,11 +3,11 @@ import { Link, useLocation } from 'react-router-dom'
 import { LayoutDashboard, FolderKanban, Database, Settings, Play, Shield } from 'lucide-react'
 
 const navItems = [
-  { path: '/', label: 'Dashboard', icon: LayoutDashboard },
-  { path: '/projects', label: 'Projects', icon: FolderKanban },
-  { path: '/datasets', label: 'Datasets', icon: Database },
-  { path: '/configs', label: 'Eval Configs', icon: Settings },
-  { path: '/evaluations', label: 'Evaluations', icon: Play },
+  { path: '/', label: '仪表盘', icon: LayoutDashboard },
+  { path: '/projects', label: '项目', icon: FolderKanban },
+  { path: '/datasets', label: '数据集', icon: Database },
+  { path: '/configs', label: '评估配置', icon: Settings },
+  { path: '/evaluations', label: '评估任务', icon: Play },
 ]
 
 export default function Layout({ user, onLogout, children }: { user: { email: string; role: string }; onLogout: () => void; children: ReactNode }) {
@@ -29,13 +29,13 @@ export default function Layout({ user, onLogout, children }: { user: { email: st
           {user.role === 'platform_admin' && (
             <Link to="/admin"
               className={`flex items-center gap-2 px-3 py-2 rounded-md text-sm ${location.pathname === '/admin' ? 'bg-primary text-primary-foreground' : 'hover:bg-accent'}`}>
-              <Shield className="h-4 w-4" />Admin
+              <Shield className="h-4 w-4" />管理
             </Link>
           )}
         </nav>
         <div className="p-4 border-t">
           <p className="text-xs text-muted-foreground truncate">{user.email}</p>
-          <button onClick={onLogout} className="text-xs text-muted-foreground hover:text-foreground mt-1">Logout</button>
+          <button onClick={onLogout} className="text-xs text-muted-foreground hover:text-foreground mt-1">退出登录</button>
         </div>
       </aside>
       <main className="flex-1 overflow-auto p-6">{children}</main>

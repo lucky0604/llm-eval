@@ -70,20 +70,20 @@ export default function EvaluationsPage() {
   }, [selectedDataset])
 
   const handleLaunch = async () => {
-    if (!selectedVersion) { setLaunchError('Please select a dataset version'); return }
+    if (!selectedVersion) { setLaunchError('请选择数据集版本'); return }
     setLaunching(true); setLaunchError('')
     try {
       if (mode === 'basic') {
-        if (!selectedProject || !selectedTarget) { setLaunchError('Please select a project and target model'); setLaunching(false); return }
+        if (!selectedProject || !selectedTarget) { setLaunchError('请选择项目和目标模型'); setLaunching(false); return }
         await evaluations.createBasic(selectedProject, selectedTarget, selectedVersion)
       } else {
-        if (!selectedConfig) { setLaunchError('Please select an evaluation config'); setLaunching(false); return }
+        if (!selectedConfig) { setLaunchError('请选择评估配置'); setLaunching(false); return }
         await evaluations.create(selectedConfig, selectedVersion)
       }
       setOpenLaunch(false)
       loadEvaluations()
     } catch (e: any) {
-      setLaunchError(e?.message || 'Failed to launch evaluation')
+      setLaunchError(e?.message || '启动评估失败')
     } finally { setLaunching(false) }
   }
 
@@ -94,33 +94,33 @@ export default function EvaluationsPage() {
   return (
     <div>
       <div className="flex items-center justify-between mb-4">
-        <h2 className="text-2xl font-bold">Evaluations</h2>
+        <h2 className="text-2xl font-bold">评估任务</h2>
         <button onClick={onOpenLaunch} className="inline-flex items-center gap-1 px-3 py-2 text-sm bg-primary text-primary-foreground rounded-md">
-          <Plus size={16} /> New Evaluation
+          <Plus size={16} /> 新建评估
         </button>
       </div>
 
-      {loading && items.length === 0 ? <p className="text-sm text-muted-foreground">Loading...</p> : (
+      {loading && items.length === 0 ? <p className="text-sm text-muted-foreground">加载中...</p> : (
         <table className="w-full border-collapse">
           <thead><tr className="border-b text-left">
-            <th className="p-2">Mode</th><th className="p-2">Status</th><th className="p-2">Started</th><th className="p-2">Samples</th><th className="p-2">Actions</th>
+            <th className="p-2">模式</th><th className="p-2">状态</th><th className="p-2">启动时间</th><th className="p-2">样本</th><th className="p-2">操作</th>
           </tr></thead>
           <tbody>
             {items.map(e => (
               <tr key={e.id} className="border-b hover:bg-accent">
-                <td className="p-2"><span className={`px-2 py-0.5 rounded text-xs ${e.mode === 'basic' ? 'bg-blue-50 text-blue-700' : 'bg-purple-50 text-purple-700'}`}>{e.mode || 'scored'}</span></td>
-                <td className="p-2"><span className={`px-2 py-0.5 rounded text-xs ${statusColors[e.status] || 'bg-gray-100'}`}>{e.status}</span></td>
+                 <td className="p-2"><span className={`px-2 py-0.5 rounded text-xs ${e.mode === 'basic' ? 'bg-blue-50 text-blue-700' : 'bg-purple-50 text-purple-700'}`}>{e.mode === 'basic' ? '基础运行' : '评分评估'}</span></td>
+                 <td className="p-2"><span className={`px-2 py-0.5 rounded text-xs ${statusColors[e.status] || 'bg-gray-100'}`}>{e.status === 'succeeded' ? '已完成' : e.status === 'failed' ? '失败' : e.status === 'running' ? '运行中' : e.status === 'pending' ? '等待中' : e.status === 'queued' ? '排队中' : e.status === 'cancelled' ? '已取消' : e.status}</span></td>
                 <td className="p-2 text-sm">{e.started_at ? new Date(e.started_at).toLocaleString() : '-'}</td>
                 <td className="p-2 text-sm">{e.succeeded_samples ?? '-'}/{e.total_samples ?? '-'}</td>
                 <td className="p-2">
-                  <Link to={`/evaluations/${e.id}`} className="text-primary hover:underline text-sm">View</Link>
+                  <Link to={`/evaluations/${e.id}`} className="text-primary hover:underline text-sm">查看</Link>
                   {['running', 'pending', 'queued'].includes(e.status) && (
-                    <button onClick={() => evaluations.cancel(e.id)} className="ml-2 text-destructive hover:underline text-sm">Cancel</button>
+                    <button onClick={() => evaluations.cancel(e.id)} className="ml-2 text-destructive hover:underline text-sm">取消</button>
                   )}
                 </td>
               </tr>
             ))}
-            {items.length === 0 && <tr><td colSpan={5} className="p-4 text-center text-muted-foreground">No evaluations yet. Click "New Evaluation" to start one.</td></tr>}
+            {items.length === 0 && <tr><td colSpan={5} className="p-4 text-center text-muted-foreground">暂无评估任务，点击「新建评估」开始。</td></tr>}
           </tbody>
         </table>
       )}
@@ -129,39 +129,39 @@ export default function EvaluationsPage() {
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 bg-black/50" />
           <Dialog.Content className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-background p-6 rounded-lg shadow-lg w-full max-w-lg max-h-[90vh] overflow-y-auto">
-            <Dialog.Title className="text-lg font-semibold mb-4">Launch Evaluation</Dialog.Title>
+            <Dialog.Title className="text-lg font-semibold mb-4">启动评估</Dialog.Title>
             {launchError && <div className="p-3 mb-3 bg-red-50 border border-red-200 rounded-md text-sm text-red-700">{launchError}</div>}
 
             <div className="flex gap-2 mb-4">
               <button onClick={() => setMode('basic')}
                 className={`flex-1 px-3 py-2 text-sm rounded-md border ${mode === 'basic' ? 'bg-primary text-primary-foreground' : 'hover:bg-accent'}`}>
-                Basic Run
+                基础运行
               </button>
               <button onClick={() => setMode('scored')}
                 className={`flex-1 px-3 py-2 text-sm rounded-md border ${mode === 'scored' ? 'bg-primary text-primary-foreground' : 'hover:bg-accent'}`}>
-                Scored Evaluation
+                评分评估
               </button>
             </div>
 
             <p className="text-xs text-muted-foreground mb-4">
               {mode === 'basic'
-                ? 'Basic runs test your target model against a dataset. No judge model or eval config needed.'
-                : 'Scored evaluations use a judge model to compute metrics. Requires an eval config with a judge model.'}
+                ? '基础运行将目标模型与数据集进行测试，无需评判模型或评估配置。'
+                : '评分评估使用评判模型计算指标，需要搭配含评判模型的评估配置。'}
             </p>
 
             {mode === 'scored' && !hasJudges && (
               <div className="p-3 mb-3 bg-yellow-50 border border-yellow-200 rounded-md text-sm text-yellow-800">
-                No active judge models found. Scored evaluations require a judge model. Add one in Admin, or use Basic Run instead.
+                未找到活跃的评判模型。评分评估需要评判模型，请在管理页添加，或使用基础运行。
               </div>
             )}
             {mode === 'scored' && configOptions.length === 0 && (
               <div className="p-3 mb-3 bg-yellow-50 border border-yellow-200 rounded-md text-sm text-yellow-800">
-                No evaluation configs found. Create one on the Eval Configs page first.
+                未找到评估配置，请先在评估配置页创建。
               </div>
             )}
             {modelList.length === 0 && (
               <div className="p-3 mb-3 bg-yellow-50 border border-yellow-200 rounded-md text-sm text-yellow-800">
-                No active target models found. Add one in Admin first.
+                未找到活跃的目标模型，请先在管理页添加。
               </div>
             )}
 
@@ -169,19 +169,19 @@ export default function EvaluationsPage() {
               {mode === 'basic' && (
                 <>
                   <div>
-                    <label className="block text-sm font-medium mb-1">Project</label>
+                    <label className="block text-sm font-medium mb-1">项目</label>
                     <select className="w-full px-3 py-2 border rounded-md text-sm" value={selectedProject} onChange={e => setSelectedProject(e.target.value)}>
-                      <option value="">Select project</option>
+                      <option value="">选择项目</option>
                       {projectList.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                     </select>
                     {projectList.length === 0 && (
-                      <p className="text-xs text-muted-foreground mt-1">No projects yet. <Link to="/projects" className="text-primary underline">Create one first</Link>.</p>
+                      <p className="text-xs text-muted-foreground mt-1">暂无项目，<Link to="/projects" className="text-primary underline">请先创建</Link>。</p>
                     )}
                   </div>
                   <div>
-                    <label className="block text-sm font-medium mb-1">Target Model</label>
+                    <label className="block text-sm font-medium mb-1">目标模型</label>
                     <select className="w-full px-3 py-2 border rounded-md text-sm" value={selectedTarget} onChange={e => setSelectedTarget(e.target.value)}>
-                      <option value="">Select target model</option>
+                      <option value="">选择目标模型</option>
                       {modelList.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
                     </select>
                   </div>
@@ -189,38 +189,38 @@ export default function EvaluationsPage() {
               )}
               {mode === 'scored' && (
                 <div>
-                  <label className="block text-sm font-medium mb-1">Evaluation Config</label>
+                  <label className="block text-sm font-medium mb-1">评估配置</label>
                   <select className="w-full px-3 py-2 border rounded-md text-sm" value={selectedConfig} onChange={e => { setSelectedConfig(e.target.value); setSelectedVersion('') }}>
-                    <option value="">Select config</option>
+                    <option value="">选择配置</option>
                     {configOptions.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </select>
                 </div>
               )}
               <div>
-                <label className="block text-sm font-medium mb-1">Dataset</label>
+                <label className="block text-sm font-medium mb-1">数据集</label>
                 <select className="w-full px-3 py-2 border rounded-md text-sm" value={selectedDataset} onChange={e => { setSelectedDataset(e.target.value); setSelectedVersion('') }}>
-                  <option value="">Select dataset</option>
+                  <option value="">选择数据集</option>
                   {datasetOptions.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
                 </select>
               </div>
               {selectedDataset && datasetVersions.length > 0 && (
                 <div>
-                  <label className="block text-sm font-medium mb-1">Dataset Version</label>
+                  <label className="block text-sm font-medium mb-1">数据集版本</label>
                   <select className="w-full px-3 py-2 border rounded-md text-sm" value={selectedVersion} onChange={e => setSelectedVersion(e.target.value)}>
-                    <option value="">Select version</option>
-                    {datasetVersions.map(v => <option key={v.id} value={v.id}>{v.version_label} ({v.row_count} rows)</option>)}
+                    <option value="">选择版本</option>
+                    {datasetVersions.map(v => <option key={v.id} value={v.id}>{v.version_label} ({v.row_count} 行)</option>)}
                   </select>
                 </div>
               )}
               {selectedDataset && datasetVersions.length === 0 && (
-                <p className="text-sm text-yellow-600">This dataset has no versions. Please upload data first.</p>
+                <p className="text-sm text-yellow-600">该数据集暂无版本，请先上传数据。</p>
               )}
             </div>
 
             <div className="flex justify-end gap-2 mt-6">
-              <Dialog.Close asChild><button className="px-4 py-2 text-sm border rounded-md">Cancel</button></Dialog.Close>
+              <Dialog.Close asChild><button className="px-4 py-2 text-sm border rounded-md">取消</button></Dialog.Close>
               <button onClick={handleLaunch} disabled={launching || !canLaunch} className="px-4 py-2 text-sm bg-primary text-primary-foreground rounded-md disabled:opacity-50">
-                {launching ? 'Launching...' : 'Launch'}
+                {launching ? '启动中...' : '启动'}
               </button>
             </div>
           </Dialog.Content>

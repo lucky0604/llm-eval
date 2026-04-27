@@ -80,7 +80,7 @@ def list_models(status: str = None, user: User = Depends(get_current_user), db: 
 def get_model(model_id: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     model = db.query(ModelEndpoint).filter(ModelEndpoint.id == uuid.UUID(model_id)).first()
     if not model:
-        raise HTTPException(status_code=404, detail="Model not found")
+        raise HTTPException(status_code=404, detail="模型不存在")
     return _to_out(model)
 
 
@@ -88,7 +88,7 @@ def get_model(model_id: str, user: User = Depends(get_current_user), db: Session
 def update_model(model_id: str, req: ModelUpdate, admin: User = Depends(require_platform_admin), db: Session = Depends(get_db)):
     model = db.query(ModelEndpoint).filter(ModelEndpoint.id == uuid.UUID(model_id)).first()
     if not model:
-        raise HTTPException(status_code=404, detail="Model not found")
+        raise HTTPException(status_code=404, detail="模型不存在")
     for field, value in req.model_dump(exclude_unset=True).items():
         if field == "api_key" and value:
             setattr(model, field, encrypt(value))
@@ -103,11 +103,11 @@ def update_model(model_id: str, req: ModelUpdate, admin: User = Depends(require_
 def delete_model(model_id: str, admin: User = Depends(require_platform_admin), db: Session = Depends(get_db)):
     model = db.query(ModelEndpoint).filter(ModelEndpoint.id == uuid.UUID(model_id)).first()
     if not model:
-        raise HTTPException(status_code=404, detail="Model not found")
+        raise HTTPException(status_code=404, detail="模型不存在")
     # Check if any evaluation references this model
     refs = db.query(EvaluationRun).filter(EvaluationRun.target_id == model.id).count()
     if refs > 0:
-        raise HTTPException(status_code=409, detail="Cannot delete: model is referenced by evaluation runs")
+        raise HTTPException(status_code=409, detail="无法删除: 模型正在被评估任务引用")
     model.status = "inactive"
     db.commit()
     return {"status": "ok"}
