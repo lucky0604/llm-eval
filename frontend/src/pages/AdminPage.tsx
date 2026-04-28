@@ -66,6 +66,16 @@ export default function AdminPage({ user: currentUser }: AdminPageProps) {
   const [judgeList, setJudgeList] = useState<JudgeOut[]>([])
   const [tenantList, setTenantList] = useState<any[]>([])
   const [userList, setUserList] = useState<UserOut[]>([])
+  // Langfuse diagnostics/status message from backend after save/validation
+  const [langfuseDiag, setLangfuseDiag] = useState<string | null>(null)
+  const extractDiag = (resp: any): string | null => {
+    if (!resp || typeof resp !== 'object') return null
+    if ('langfuse_validation_status' in resp) return String(resp.langfuse_validation_status)
+    if ('langfuse_diagnostics' in resp) return String(resp.langfuse_diagnostics)
+    if ('validation' in resp) return String(resp.validation)
+    if ('diagnostics' in resp) return String(resp.diagnostics)
+    return null
+  }
 
   useEffect(() => { refreshAll() }, [])
 
@@ -324,26 +334,47 @@ export default function AdminPage({ user: currentUser }: AdminPageProps) {
               <div>
                 <label className="text-sm text-muted-foreground">公钥</label>
                 <input className="w-full px-3 py-2 border rounded-md" value={settings.langfuse_public_key || ''}
-                  onChange={e => setSettings({ ...settings, langfuse_public_key: e.target.value })}
-                  onBlur={e => saveSettings('langfuse_public_key', e.target.value)} />
+                  onChange={e => setSettings({ ...settings, langfuse_public_key: e.target.value })} />
               </div>
               <div>
                 <label className="text-sm text-muted-foreground">主机地址</label>
                 <input className="w-full px-3 py-2 border rounded-md" value={settings.langfuse_host || ''}
-                  onChange={e => setSettings({ ...settings, langfuse_host: e.target.value })}
-                  onBlur={e => saveSettings('langfuse_host', e.target.value)} />
+                  onChange={e => setSettings({ ...settings, langfuse_host: e.target.value })} />
               </div>
               <div>
                 <label className="text-sm text-muted-foreground">密钥</label>
-                <input type="password" className="w-full px-3 py-2 border rounded-md" placeholder="输入以更新"
-                  onBlur={e => { if (e.target.value) saveSettings('langfuse_secret_key', e.target.value); e.target.value = '' }} />
+                <input type="password" className="w-full px-3 py-2 border rounded-md"
+                  placeholder={settings.langfuse_secret_key_configured ? '已配置，输入以更新' : '输入密钥'}
+                  value={settings._langfuse_secret_key_input || ''}
+                  onChange={e => setSettings({ ...settings, _langfuse_secret_key_input: e.target.value })} />
               </div>
               <div>
                 <label className="text-sm text-muted-foreground">最大并发评估数</label>
                 <input type="number" className="w-full px-3 py-2 border rounded-md" value={settings.max_concurrent_evaluations || 1}
-                  onChange={e => setSettings({ ...settings, max_concurrent_evaluations: parseInt(e.target.value) || 1 })}
-                  onBlur={e => admin.updateSettings({ max_concurrent_evaluations: parseInt(e.target.value) || 1 })} />
+                  onChange={e => setSettings({ ...settings, max_concurrent_evaluations: parseInt(e.target.value) || 1 })} />
               </div>
+              <button onClick={async () => {
+                const payload: Record<string, any> = {
+                  langfuse_public_key: settings.langfuse_public_key || '',
+                  langfuse_host: settings.langfuse_host || '',
+                  max_concurrent_evaluations: settings.max_concurrent_evaluations || 1,
+                }
+                if (settings._langfuse_secret_key_input) {
+                  payload.langfuse_secret_key = settings._langfuse_secret_key_input
+                }
+                const resp: any = await admin.updateSettings(payload)
+                const diag = extractDiag(resp)
+                setLangfuseDiag(diag)
+                const fresh = await admin.getSettings()
+                setSettings({ ...fresh, _langfuse_secret_key_input: '' })
+              }} className="px-4 py-2 text-sm bg-primary text-primary-foreground rounded-md">
+                保存配置
+              </button>
+              {langfuseDiag && (
+                <div className={`mt-2 text-sm ${langfuseDiag?.toLowerCase().includes('error') || langfuseDiag?.toLowerCase().includes('fail') ? 'text-red-600' : 'text-green-600'}`} role="status">
+                  {langfuseDiag}
+                </div>
+              )}
             </div>
           </section>
 
