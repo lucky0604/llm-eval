@@ -269,7 +269,7 @@ Full interactive docs at `/docs` (Swagger UI) when backend is running.
 
 ## Configuration
 
-All configuration via environment variables or `.env` file:
+All configuration via environment variables or `.env` file. Langfuse host/settings are configured in Admin/Platform and read at runtime; env-based Langfuse values are not used by the runtime.
 
 | Variable | Default | Description |
 |----------|---------|-------------|
