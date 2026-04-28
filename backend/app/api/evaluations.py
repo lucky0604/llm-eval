@@ -246,12 +246,21 @@ async def _execute_evaluation(run_id: str, cancel_event: threading.Event):
             "api_key": decrypt(target.api_key) if target.api_key else None,
         }
 
+        langfuse_config = {}
+        if settings and settings.langfuse_public_key:
+            langfuse_config = {
+                "public_key": settings.langfuse_public_key,
+                "secret_key": decrypt(settings.langfuse_secret_key) if settings.langfuse_secret_key else "",
+                "host": settings.langfuse_host or "",
+            }
+
         if run.mode == "basic":
             await asyncio.to_thread(
                 run_basic_evaluation,
                 run_id=run_id,
                 target_config=target_config,
                 dataset_rows=rows,
+                langfuse_config=langfuse_config,
                 cancel_event=cancel_event,
                 concurrency=5,
             )
@@ -266,13 +275,6 @@ async def _execute_evaluation(run_id: str, cancel_event: threading.Event):
                 "max_tokens": judge.max_tokens,
                 "timeout": judge.timeout,
             }
-            langfuse_config = {}
-            if settings and settings.langfuse_public_key:
-                langfuse_config = {
-                    "public_key": settings.langfuse_public_key,
-                    "secret_key": decrypt(settings.langfuse_secret_key) if settings.langfuse_secret_key else "",
-                    "host": settings.langfuse_host or "",
-                }
             await asyncio.to_thread(
                 run_evaluation,
                 run_id=run_id,

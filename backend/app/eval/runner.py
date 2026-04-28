@@ -1,8 +1,6 @@
 """Evaluation runner. Executes in a background thread via asyncio.to_thread()."""
 
-import os
 import uuid
-import json
 import time
 import threading
 import concurrent.futures
@@ -10,7 +8,8 @@ from datetime import datetime, timezone
 from deepeval.test_case import LLMTestCase
 from openai import OpenAI
 from app.eval.enterprise_judge import EnterpriseJudgeLLM
-from app.eval.metrics import build_metrics, metric_class_name
+from app.eval.metrics import build_metrics
+import logging
 
 
 OPENAI_REQUEST_HEADERS = {
@@ -30,15 +29,56 @@ class EvaluationCancelledError(Exception):
     pass
 
 
+def _init_langfuse(langfuse_config: dict):
+    """Initialize Langfuse client from config dict.
+
+    Returns a Langfuse client on success, or None on failure. This function now
+    logs structured diagnostics when initialization fails so failures are visible
+    in the backend logs instead of being swallowed silently by the evaluation flow.
+    """
+    logger = logging.getLogger("langfuse.init")
+    if not langfuse_config or not langfuse_config.get("public_key"):
+        logger.debug("Langfuse init skipped: missing public_key in config")
+        return None
+    host = langfuse_config.get("host") or "https://cloud.langfuse.com"
+    public_key = langfuse_config["public_key"]
+    secret_key = langfuse_config.get("secret_key", "")
+
+    try:
+        from langfuse import Langfuse
+        client = Langfuse(
+            public_key=public_key,
+            secret_key=secret_key,
+            host=host,
+        )
+        return client
+    except Exception as e:
+        # Surface the exact problem in logs for diagnosability
+        logger.exception("Langfuse init failed: %s", str(e))
+        return None
+
+
 def run_basic_evaluation(
     run_id: str,
     target_config: dict,
     dataset_rows: list[dict],
+    langfuse_config: dict | None = None,
     cancel_event: threading.Event | None = None,
     concurrency: int = 5,
 ):
     from app.db import create_session
     from app.models.evaluation import EvaluationRun, SampleResult
+
+    lf = _init_langfuse(langfuse_config)
+
+    trace = None
+    if lf:
+        trace = lf.trace(
+            name=f"eval-basic-{run_id[:8]}",
+            id=run_id,
+            metadata={"mode": "basic", "model": target_config.get("model_name", "")},
+            tags=[f"run_id:{run_id}", "mode:basic"],
+        )
 
     test_cases = []
     for row in dataset_rows:
@@ -48,6 +88,9 @@ def run_basic_evaluation(
             "expected_output": row.get("expected_output"),
             "retrieval_context": row.get("retrieval_context", []),
             "error": None,
+            "_start_time": None,
+            "_end_time": None,
+            "_usage": None,
         })
 
     target_client = create_openai_client(
@@ -59,13 +102,21 @@ def run_basic_evaluation(
         max_retries = 2
         for attempt in range(max_retries + 1):
             try:
+                test_cases[index]["_start_time"] = time.time()
                 response = target_client.chat.completions.create(
                     model=target_config["model_name"],
                     messages=[{"role": "user", "content": test_cases[index]["input"]}],
                 )
+                test_cases[index]["_end_time"] = time.time()
                 test_cases[index]["actual_output"] = response.choices[0].message.content or ""
+                if response.usage:
+                    test_cases[index]["_usage"] = {
+                        "input": response.usage.prompt_tokens,
+                        "output": response.usage.completion_tokens,
+                    }
                 return
             except Exception as e:
+                test_cases[index]["_end_time"] = time.time()
                 if attempt == max_retries:
                     test_cases[index]["actual_output"] = ""
                     test_cases[index]["error"] = str(e)
@@ -85,6 +136,23 @@ def run_basic_evaluation(
             except Exception:
                 pass
 
+    trace_ids = []
+    if trace:
+        for i, tc in enumerate(test_cases):
+            if tc["_start_time"] and tc["_end_time"]:
+                trace.generation(
+                    name=f"target-call-{i}",
+                    model=target_config.get("model_name", "unknown"),
+                    input=[{"role": "user", "content": tc["input"]}],
+                    output=tc["actual_output"] if tc["actual_output"] else None,
+                    metadata={"sample_index": i, "error": tc.get("error")},
+                    usage=tc["_usage"],
+                    start_time=datetime.fromtimestamp(tc["_start_time"], tz=timezone.utc),
+                    end_time=datetime.fromtimestamp(tc["_end_time"], tz=timezone.utc),
+                )
+            trace_ids.append(trace.id)
+        lf.flush()
+
     db = create_session()
     try:
         sample_dicts = []
@@ -98,7 +166,7 @@ def run_basic_evaluation(
                 "retrieval_context": tc["retrieval_context"] if tc["retrieval_context"] else None,
                 "metric_scores": {},
                 "judge_reasons": None,
-                "langfuse_trace_id": None,
+                "langfuse_trace_id": trace_ids[i] if i < len(trace_ids) else None,
                 "error": tc.get("error"),
             })
 
@@ -147,11 +215,22 @@ def run_evaluation(
     from app.db import create_session
     from app.models.evaluation import EvaluationRun, SampleResult
 
-    # Step 0: Configure Langfuse via env vars
-    if langfuse_config and langfuse_config.get("public_key"):
-        os.environ["LANGFUSE_PUBLIC_KEY"] = langfuse_config["public_key"]
-        os.environ["LANGFUSE_SECRET_KEY"] = langfuse_config.get("secret_key", "")
-        os.environ["LANGFUSE_HOST"] = langfuse_config.get("host", "")
+    # Step 0: Initialize Langfuse
+    lf = _init_langfuse(langfuse_config)
+
+    trace = None
+    if lf:
+        trace = lf.trace(
+            name=f"eval-scored-{run_id[:8]}",
+            id=run_id,
+            metadata={
+                "mode": "scored",
+                "model": target_config.get("model_name", ""),
+                "judge": judge_config.get("model_name", ""),
+                "metrics": metric_names,
+            },
+            tags=[f"run_id:{run_id}", "mode:scored"],
+        )
 
     # Step 1: Build TestCases
     test_cases = []
@@ -162,6 +241,9 @@ def run_evaluation(
             expected_output=row.get("expected_output"),
             retrieval_context=row.get("retrieval_context", []),
         )
+        tc._start_time = None
+        tc._end_time = None
+        tc._usage = None
         test_cases.append(tc)
 
     # Step 2: Call target model with ThreadPoolExecutor (parallel, with retry)
@@ -174,13 +256,21 @@ def run_evaluation(
         max_retries = 2
         for attempt in range(max_retries + 1):
             try:
+                tc._start_time = time.time()
                 response = target_client.chat.completions.create(
                     model=target_config["model_name"],
                     messages=[{"role": "user", "content": tc.input}],
                 )
+                tc._end_time = time.time()
                 tc.actual_output = response.choices[0].message.content or ""
+                if response.usage:
+                    tc._usage = {
+                        "input": response.usage.prompt_tokens,
+                        "output": response.usage.completion_tokens,
+                    }
                 return
             except Exception as e:
+                tc._end_time = time.time()
                 if attempt == max_retries:
                     tc.actual_output = ""
                     tc._error = str(e)
@@ -199,6 +289,20 @@ def run_evaluation(
                 raise
             except Exception:
                 pass  # Individual sample errors handled in _error field
+
+    if trace:
+        for i, tc in enumerate(test_cases):
+            if tc._start_time and tc._end_time:
+                trace.generation(
+                    name=f"target-call-{i}",
+                    model=target_config.get("model_name", "unknown"),
+                    input=[{"role": "user", "content": tc.input}],
+                    output=tc.actual_output if tc.actual_output else None,
+                    metadata={"sample_index": i, "error": getattr(tc, '_error', None)},
+                    usage=tc._usage,
+                    start_time=datetime.fromtimestamp(tc._start_time, tz=timezone.utc),
+                    end_time=datetime.fromtimestamp(tc._end_time, tz=timezone.utc),
+                )
 
     judge_model = EnterpriseJudgeLLM(
         base_url=judge_config["base_url"],
@@ -221,21 +325,59 @@ def run_evaluation(
         if cancel_event and cancel_event.is_set():
             raise EvaluationCancelledError("Evaluation cancelled by user")
 
+        sample_span = None
+        if trace:
+            sample_span = trace.span(
+                name=f"score-sample-{i}",
+                input={"input": tc.input, "expected_output": tc.expected_output},
+                metadata={"sample_index": i},
+            )
+
         sample_scores = {}
         sample_reasons = {}
         for metric in metrics:
             try:
+                metric_start = time.time()
                 metric.measure(tc)
+                metric_end = time.time()
                 mname = metric.__class__.__name__
                 sample_scores[mname] = metric.score
                 if hasattr(metric, 'reason') and metric.reason:
                     sample_reasons[mname] = metric.reason
+
+                if sample_span:
+                    sample_span.generation(
+                        name=f"judge-{mname}",
+                        model=judge_config.get("model_name", "unknown"),
+                        input={"input": tc.input, "metric": mname},
+                        output={"score": metric.score, "reason": getattr(metric, 'reason', None)},
+                        metadata={"metric": mname, "score": metric.score},
+                        start_time=datetime.fromtimestamp(metric_start, tz=timezone.utc),
+                        end_time=datetime.fromtimestamp(metric_end, tz=timezone.utc),
+                    )
             except Exception as e:
                 mname = metric.__class__.__name__
                 sample_scores[mname] = None
                 sample_reasons[mname] = f"Judge error: {str(e)}"
 
+        if sample_span:
+            sample_span.end(
+                output={"scores": sample_scores, "reasons": sample_reasons},
+            )
+            for mname, score in sample_scores.items():
+                if score is not None:
+                    trace.score(
+                        name=mname,
+                        value=score,
+                        comment=sample_reasons.get(mname),
+                        metadata={"sample_index": i},
+                    )
+
         sample_results.append({"index": i, "scores": sample_scores, "reasons": sample_reasons, "error": None})
+
+    # Flush Langfuse before writing to DB
+    if lf:
+        lf.flush()
 
     # Step 5: Batch write SampleResult to PostgreSQL
     db = create_session()
@@ -252,7 +394,7 @@ def run_evaluation(
                 "retrieval_context": tc.retrieval_context if tc.retrieval_context else None,
                 "metric_scores": sr["scores"],
                 "judge_reasons": sr["reasons"] if sr["reasons"] else None,
-                "langfuse_trace_id": None,
+                "langfuse_trace_id": trace.id if trace else None,
                 "error": sr.get("error"),
             })
 
